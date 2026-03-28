@@ -45,14 +45,8 @@ export function loadConfig(): Config {
       "DRAWTHINGS_API_BASE",
       "http://localhost:7860",
     ),
-    defaultPositivePrompt: getOptionalEnvVar(
-      "DEFAULT_POSITIVE_PROMPT",
-      "masterpiece, best quality, highly detailed, intricate details",
-    ),
-    defaultNegativePrompt: getOptionalEnvVar(
-      "DEFAULT_NEGATIVE_PROMPT",
-      "lowres, bad anatomy, bad hands, text, watermark, error, worst quality",
-    ),
+    defaultPositivePrompt: getOptionalEnvVar("DEFAULT_POSITIVE_PROMPT", ""),
+    defaultNegativePrompt: getOptionalEnvVar("DEFAULT_NEGATIVE_PROMPT", ""),
     defaultWidth: parseInt(getOptionalEnvVar("DEFAULT_WIDTH", "1024"), 10),
     defaultHeight: parseInt(getOptionalEnvVar("DEFAULT_HEIGHT", "1024"), 10),
     defaultSteps: parseInt(getOptionalEnvVar("DEFAULT_STEPS", "20"), 10),

@@ -35,10 +35,16 @@ export interface JobStatus {
 }
 
 class DrawThingsApiClient {
+  private timeoutMs = 1800000;
+
   async generateImage(req: GenerateRequest): Promise<GenerateResult> {
     const cfg = loadConfig();
     const jobId = uuidv4().slice(0, 8);
     const outputPath = path.join(cfg.outputDirectory, "txt2img");
+
+    console.log(
+      `[Generate] Starting with prompt: ${req.prompt.substring(0, 50)}...`,
+    );
 
     if (!fs.existsSync(outputPath)) {
       fs.mkdirSync(outputPath, { recursive: true });
@@ -49,14 +55,21 @@ class DrawThingsApiClient {
         prompt: req.prompt,
         negative_prompt: req.negativePrompt || "",
         seed: req.seed ?? -1,
-        width: req.width ?? 1024,
-        height: req.height ?? 1024,
-        steps: req.steps ?? 8,
-        guidance_scale: req.guidanceScale ?? 1.0,
-        sampler: req.sampler ?? "UniPC Trailing",
+        width: req.width ?? cfg.defaultWidth,
+        height: req.height ?? cfg.defaultHeight,
+        steps: req.steps ?? cfg.defaultSteps,
+        guidance_scale: req.guidanceScale ?? cfg.defaultGuidanceScale,
+        sampler: req.sampler ?? cfg.defaultSampler,
         batch_count: req.batchCount ?? 1,
         ...(req.model && { model: req.model }),
       };
+
+      console.log(
+        `[Generate] Payload: width=${payload.width}, height=${payload.height}, steps=${payload.steps}, guidance=${payload.guidance_scale}, sampler=${payload.sampler}`,
+      );
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs);
 
       const response = await fetch(
         `${cfg.drawThingsApiBase}/sdapi/v1/txt2img`,
@@ -66,8 +79,13 @@ class DrawThingsApiClient {
             "Content-Type": "application/json",
           },
           body: JSON.stringify(payload),
+          signal: controller.signal,
         },
       );
+
+      clearTimeout(timeoutId);
+
+      console.log(`[Generate] Response status: ${response.status}`);
 
       if (!response.ok) {
         return {
@@ -92,12 +110,20 @@ class DrawThingsApiClient {
       const imageBuffer = Buffer.from(imageData, "base64");
       fs.writeFileSync(filepath, imageBuffer);
 
+      console.log(`[Generate] Success: ${filename}`);
+
       return {
         success: true,
         filename,
         filepath,
       };
     } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") {
+        return {
+          success: false,
+          error: `Request timeout after ${this.timeoutMs}ms`,
+        };
+      }
       return {
         success: false,
         error: error instanceof Error ? error.message : "Unknown error",
