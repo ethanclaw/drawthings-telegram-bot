@@ -87,8 +87,11 @@ async function handleImageGeneration(
   const finalSteps = stepsOption.isCustom
     ? stepsOption.value
     : stepsOption.value;
-  const finalNegativePrompt =
-    keyboardManager.getCustomNegativePrompt() || DEFAULT_NEGATIVE_PROMPT;
+
+  const customNegPrompt = keyboardManager.getCustomNegativePrompt();
+  const finalNegativePrompt = customNegPrompt || DEFAULT_NEGATIVE_PROMPT;
+
+  keyboardManager.setCustomNegativePrompt(undefined);
 
   const result = await drawThingsApi.generateImage({
     prompt: fullPrompt,
@@ -103,7 +106,9 @@ async function handleImageGeneration(
   });
 
   if (!result.success || !result.filepath) {
-    await ctx.reply(`❌ 生成失败: ${result.error}`);
+    await ctx.reply(`❌ 生成失败: ${result.error}`, {
+      reply_markup: keyboardManager.getKeyboard(),
+    });
     return;
   }
 
@@ -111,8 +116,12 @@ async function handleImageGeneration(
     await ctx.replyWithPhoto(
       new InputFile(fs.createReadStream(result.filepath)),
     );
+
     await ctx.reply(
       `✅ 已生成: ${result.filename}\n📐 ${ratio.label} | 🔢 ${finalSteps} 步`,
+      {
+        reply_markup: keyboardManager.getKeyboard(),
+      },
     );
   } catch (error) {
     await ctx.reply(
